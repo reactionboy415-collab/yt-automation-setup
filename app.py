@@ -79,7 +79,7 @@ Return ONLY a valid JSON object (no markdown, no code fences) with these exact k
 - "tags": array of short keywords whose combined comma-separated length is strictly under 480 characters
 """
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         contents=prompt,
     )
     text = response.text.strip()
