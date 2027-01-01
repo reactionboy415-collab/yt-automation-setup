@@ -20,7 +20,8 @@ from googleapiclient.http import MediaFileUpload
 app = Flask(__name__)
 
 # ---------------- CONFIG ----------------
-GITHUB_REPO_API = "https://api.github.com/repos/reactionboy415-collab/yt-automation/contents/roblox-vidoes"
+GITHUB_FOLDER_URL = "https://github.com/reactionboy415-collab/yt-automation/tree/main/roblox-vidoes"
+GITHUB_RAW_BASE = "https://raw.githubusercontent.com/reactionboy415-collab/yt-automation/main/roblox-vidoes"
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
 REDIRECT_URI = "http://localhost"  # User pastes this final redirect URL back into the web UI
 IST = pytz.timezone("Asia/Kolkata")
@@ -105,24 +106,25 @@ Return ONLY a valid JSON object (no markdown, no code fences) with these exact k
 
 
 def fetch_random_video_from_github():
-    resp = requests.get(GITHUB_REPO_API, timeout=20)
+    headers = {"User-Agent": "Mozilla/5.0"}
+    resp = requests.get(GITHUB_FOLDER_URL, headers=headers, timeout=20)
     resp.raise_for_status()
-    items = resp.json()
 
-    mp4_files = [
-        item for item in items
-        if item.get("type") == "file" and item.get("name", "").lower().endswith(".mp4")
-    ]
-    if not mp4_files:
+    # Extract all .mp4 filenames directly from the public GitHub folder page (avoids API rate limits)
+    matches = re.findall(r'roblox-vidoes/([^/"\'?]+\.mp4)', resp.text)
+    mp4_names = sorted(set(matches))
+
+    if not mp4_names:
         raise ValueError("No MP4 videos found in the GitHub folder.")
 
-    available = [f for f in mp4_files if f["name"] not in UPLOADED_FILES]
+    available = [name for name in mp4_names if name not in UPLOADED_FILES]
     if not available:
         UPLOADED_FILES.clear()
-        available = mp4_files
+        available = mp4_names
 
-    chosen = random.choice(available)
-    return chosen["name"], chosen["download_url"]
+    chosen_name = random.choice(available)
+    download_url = f"{GITHUB_RAW_BASE}/{chosen_name}"
+    return chosen_name, download_url
 
 
 def upload_short_job():
@@ -224,7 +226,7 @@ def home():
         <a class="btn" style="background:#38bdf8; margin-left:8px;" href="/run-now">Test Upload Now</a>
       </div>
       <div class="card">
-        <p>Tip: Add this URL to UptimeRobot (every 5 min) so Render free tier stays awake.</p>
+        <p>Tip: Add this URL + <code>/health</code> to UptimeRobot (every 5 min) so Render free tier stays awake.</p>
       </div>
     </body>
     </html>
